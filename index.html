@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kontrola parametrov kamier</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,sans-serif}
+#api-modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:9999}
+#api-modal.hidden{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 1s linear infinite;display:inline-block}
+</style>
+</head>
+<body>
+<div id="api-modal">
+  <div style="background:#1e293b;border-radius:12px;padding:32px;max-width:480px;width:calc(100% - 32px);color:white;box-shadow:0 25px 50px rgba(0,0,0,.5)">
+    <h2 style="margin:0 0 8px;font-size:20px;font-weight:700">Kontrola parametrov kamier</h2>
+    <p style="margin:0 0 6px;color:#94a3b8;font-size:14px">Aplikácia potrebuje Anthropic API kľúč na analýzu datasheetov.</p>
+    <p style="margin:0 0 20px;color:#64748b;font-size:13px">Kľúč sa ukladá len v session storage a posiela sa výhradne na <code style="background:#0f172a;padding:2px 5px;border-radius:4px;color:#2dd4bf">api.anthropic.com</code>.</p>
+    <label style="display:block;font-size:13px;color:#cbd5e1;margin-bottom:6px;font-weight:500">Anthropic API kľúč</label>
+    <input id="akin" type="password" placeholder="sk-ant-api03-..."
+      style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:white;font-size:14px;outline:none;margin-bottom:12px"/>
+    <button onclick="submitKey()" style="width:100%;padding:11px;background:#0d9488;color:white;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer">Spustiť aplikáciu</button>
+    <p style="margin:12px 0 0;font-size:12px;color:#475569;text-align:center">Kľúč získate na <a href="https://console.anthropic.com/keys" target="_blank" style="color:#2dd4bf">console.anthropic.com/keys</a></p>
+  </div>
+</div>
+<div id="root"></div>
+<script>
+var API_KEY=sessionStorage.getItem('ant_key')||'';
+if(API_KEY)document.getElementById('api-modal').classList.add('hidden');
+function submitKey(){var v=document.getElementById('akin').value.trim();if(!v.startsWith('sk-ant-')){alert('Zadajte platný kľúč (sk-ant-...)');return}API_KEY=v;sessionStorage.setItem('ant_key',v);document.getElementById('api-modal').classList.add('hidden')}
+document.getElementById('akin').addEventListener('keydown',function(e){if(e.key==='Enter')submitKey()});
+</script>
+<script type="text/babel">
+const TAXONOMY=[{"name":"Výrobca","id":"I345000101","values":["Ajax","Aver","Avigilon","Avigilon Alta","Avigilon Unity","Camplus","CNB","Dahua","Erbu","IMOU","Pelco","Simple","SONY","Tattile"]},{"name":"Typ","id":"R345000101","values":["4v1","Analógová kamera","HDCVI kamera","IP kamera"]},{"name":"Prostredie","id":"445000101","values":["Dopravné prostriedky","Exteriérová","Interiérová","Výbušné (Ex)"]},{"name":"Konštrukcia","id":"9445000101","values":["Box","Domáca","Dome","Fisheye","Kompaktná","MINI","Multihead","Panoramatická","Pinhole/Skrytá","PTZ","PTZR","Stĺpiková","Turret"]},{"name":"Rozlíšenie","id":"I445000101","values":["1 Mpx (HD)","10 Mpx","1–1,3 Mpx (HD)","12 Mpx","2 Mpx (Full HD)","3 Mpx","4 Mpx","4K","5 Mpx","6 Mpx","8 Mpx","12 Mpx a viac","9 Mpx","do 1 Mpx"]},{"name":"Objektív","id":"R445000101","values":["Fixný 1,4 mm","Fixný 1,41 mm","Fixný 1,6 mm","Fixný 1,74 mm","Fixný 1,85 mm","Fixný 10 mm","12 mm","Fixný 13 mm","2 a viac objektívov","Fixný 2 mm","Fixný 2,1 mm","Fixný 2,4 mm","Fixný 2,6 mm","2,7 - 13,5 mm","Fixný 2,8 mm","Fixný 2,95 mm","25 mm","Fixný 3,5 mm","Fixný 3,6 mm","Fixný 4 mm","Fixný 4,5 mm","Fixný 5 mm","Fixný 5,2 mm","Fixný 6 mm","Fixný 7 mm","Fixný 7,5 mm","Fixný 8 mm","Bez objektívu","Fisheye","Fixný","Varifokálny","Zoom","Zoom i fixný"]},{"name":"Napájanie","id":"545000101","values":["110-220 V","12 V DC","24 V AC","24 V DC","36 V DC","48 V DC","5 V DC","Dual","ePoE","Hi-PoE","PoC","PoE","PoE+","PoE++","PvE","Solárny panel","Vstavaná batéria"]},{"name":"Stupeň krytia","id":"R545000101","values":["IK 08","IK 09","IK 10","IK 10+","IK 11","IP 20","IP 42","IP 54","IP 65","IP 66","IP 67","IP 68","IP 69","IP 69K","IP X9K","IP5X","NEMA 4X"]},{"name":"Kódovanie","id":"645000101","values":["AI H.264","AI H.265","H.264","H.264 HDSM SmartCodec","H.264+","H.264B","H.264H","H.264M","H.265","H.265 HDSM SmartCodec","H.265+","MJPEG","MPEG4","Multi-stream H.264","Multi-stream H.265","Smart H.264","Smart H.264+","Smart H.265","Smart H.265+"]},{"name":"I/O","id":"3845000101","values":["Alarm","Audio","Audio po koaxe","Vstavaný reproduktor","Vstavaný mikrofón"]},{"name":"Funkce pre vylepšenie obrazu","id":"F645000101","values":["2DNR","3DNR","AFSA","AGC","AI SSA","AI-ISP","AI-SSA","ATC","ATW","AWB","BLC","CBR","DDE","Defog","DNR","DWDR","EIS","Full-color","GIS","HLC","Idle Scene","LDC","LightCatcher","OSD","ROI","SSA","Starlight","Starlight+","Ultra DNR (2D/3D)","Ultra WDR","VBR","WB","WDR","WizColor"]},{"name":"Prísvit","id":"3D45000101","values":["Biele svetlo","IR","Laser","Smart Dual Light","Výstražná signalizácia"]},{"name":"Inteligentné funkcie","id":"OA45000101","values":["Abandoned object","Abnormal Sound Alarm","Acupick","Adapt AI","Adaptive Motion","AI Large Model","AI SSA","AI-ISP","Aktívne odstrašenie","Animal Detection","Čitanie ANPR","ANPR / LPR","Apperance Search Support","Audio analytics","Auto Patrol","Autotracking","Avigilon analýza","Boat Tracking","Call Detection","Cold/Hot Spot Trace","Construction Detection","Crowd Size","Čítanie ŠPZ","Detekcia zvierat","Detekcia zvukov","Detekcia ochranných pracovných pomôcok","Direction Violated","Dynamic privacy masking","Elevator Detection","EPTZ","Face recognition","Face Recognition Support","Face Comparison","Face detection","Flame Detection","H5A videoanalýza","Heat detection","Heatmaps","Human detection","Human a Vehicle Classification","Illegal Parking Detection","Intelligence Notes","Intelligent Search","Intrusion","IVS (Perimetr Protection)","Job Monitoring","Klasifikovaný objekt","Large AI model (Xinghan)","Meranie teploty","Missing object","Motion detect","Motorcycle","Motorola Solution analýza","Motor Vehicle","Object Appears or Enters Area","Object Loitering","Object Left / Removed","Objects Crossing Beam","Objects Enter Area","Objects in Area","Objects Leave Area","Objects Not Present in Area","Object Stops in Area","Objektová analýza","Parking detection","Parking Space Status Detection","Parking Space Management","Passenger Counting","People counting","Perimeter Protection","Pet Detection","Pixelová detekcia pohybu","Plate Recognition","Počítanie ľudí","Počítanie osôb / vozidiel","PPE Detection","Pribudnutý / zabudnutý objekt","Privacy Protection","Queue Management","Quick pick","Rozpoznanie modelu, značky, farby atd.","Sabotage Detection","Smart Motion Rule","Smart Tracking","Smart Capture","Smart object detection","Smart search","Smart sound detection","SMD","SMD 3.0","SMD 4.0","SMD plus","Smoke detection","Smoking Detection","Super Adapt","Tamper Detection","Target Distinction","Target tracking","Teach by example","Temperature Accuracy","Temperature Mode","Temperature Range","Traffic Event","Traffic Flow","Tripwire","Unusual Activity Detection","Unusual Crowd Growth","Unusual Crowd Size","Vehicle Brand","Vehicle Color","Vehicle Detection","Vehicle Recognition","Vehicle Type Recognition","Videoanalýza","Video metadata"]},{"name":"Farba","id":"DRF6000101","values":["Biela","Čierna"]},{"name":"Dĺžka prísvitu","id":"FRAO000101","values":["10 m","100 m","12 m","120 m","15 m","17 m","20 m","22 m","25 m","250 m","30 m","35 m","4 m","40 m","45 m","5 m","50 m","55 m","60 m","65 m","70 m","8 m","80 m","90 m","101 m a viac"]},{"name":"Určenie kamier","id":"DWBO000101","values":["Termokamery","ITC kamery","Mobilné kamery","Osobné kamery","Monitoring podvozkov","Webkamery"]},{"name":"Podpora kariet","id":"TYBO000101","values":["micro SD","SIM karta","SSD disk"]},{"name":"RTMP protokol","id":"87EO000101","values":["áno"]},{"name":"Avigilon séria","id":"~0000003M9","values":["H3","H4","H5","H6A","H6M","H6SL","H6X"]},{"name":"Dahua séria","id":"~000000VUA","values":["TiOC","WizMind","WizMindX","WizSense"]},{"name":"Snímková frekvencia (FPS)","id":"~0000019EX","values":["100/120 fps","24/25 fps","30/40 fps","50/60 fps","75/90 fps"]}];
+function fileToB64(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=()=>rej(new Error('Chyba'));r.readAsDataURL(f)})}
+function extractJson(t){let s=t.replace(/```json/gi,'').replace(/```/g,'').trim();const i=s.indexOf('[');if(i===-1)throw new Error('No JSON');let b=s.slice(i);try{return JSON.parse(b)}catch(e){const l=b.lastIndexOf('}');if(l>0){return JSON.parse(b.slice(0,l+1)+']')}throw e}}
+function norm(s){return(s||'').toString().trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+function matchVal(v,allowed){const nv=norm(v);return allowed.find(a=>norm(a)===nv)||allowed.find(a=>norm(a)===nv.replace(/\s+/g,''))||null}
+const CONF={high:{label:'vysoká',cls:'bg-emerald-100 text-emerald-700 border-emerald-200'},medium:{label:'stredná',cls:'bg-amber-100 text-amber-700 border-amber-200'},low:{label:'nízka',cls:'bg-rose-100 text-rose-700 border-rose-200'}};
+const {useState,useRef,useMemo}=React;
+function App(){
+const[file,setFile]=useState(null);
+const[b64,setB64]=useState(null);
+const[mode,setMode]=useState('file');
+const[text,setText]=useState('');
+const[loading,setLoading]=useState(false);
+const[err,setErr]=useState('');
+const[rows,setRows]=useState(null);
+const[imports,setImports]=useState({});
+const[cmp,setCmp]=useState(false);
+const[picker,setPicker]=useState(null);
+const[pq,setPq]=useState('');
+const iRef=useRef(null);
+const onPick=async f=>{if(!f)return;setErr('');const ok=['application/pdf','image/png','image/jpeg','image/webp'];if(!ok.includes(f.type)){setErr('PDF alebo obrázok PNG/JPG/WEBP');return}if(f.size>18*1024*1024){setErr('Max 18 MB');return}setFile(f);setB64(await fileToB64(f))};
+const buildContent=()=>{const lines=TAXONOMY.map(p=>p.id+'|'+p.name+': '+p.values.join('; ')).join('\n');const instr='Z datasheetu extrahuj parametre podľa číselníka.\nPre každý vyber IBA povolené hodnoty, pridaj evidence (max 8 slov) a confidence: high/medium/low.\nAk parameter nie je v datasheete, vynechaj ho.\n\nČÍSELNÍK:\n'+lines+'\n\nVráť IBA JSON:\n[{"id":"<id>","values":["<hodnota>"],"evidence":"<dôkaz>","confidence":"high|medium|low"}]';
+if(mode==='text')return[{type:'text',text:'DATASHEET:\n'+text+'\n\n'+instr}];
+if(file.type==='application/pdf')return[{type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}},{type:'text',text:instr}];
+return[{type:'image',source:{type:'base64',media_type:file.type,data:b64}},{type:'text',text:instr}]};
+const analyze=async()=>{setErr('');if(mode==='file'&&!file){setErr('Nahrajte datasheet');return}if(mode==='text'&&text.trim().length<20){setErr('Vložte text');return}setLoading(true);try{const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':window.API_KEY,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-4-5',max_tokens:4000,system:'Si expert na extrakciu parametrov kamier z datasheetov. Odpovedáš výhradne platným JSON.',messages:[{role:'user',content:buildContent()}]})});if(!r.ok)throw new Error('API chyba '+r.status);const d=await r.json();const t=(d.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n');const parsed=extractJson(t);const byId={};parsed.forEach(i=>{if(i&&i.id!=null)byId[String(i.id)]=i});const built=TAXONOMY.map(p=>{const g=byId[p.id];const det=[],oov=[];if(g&&Array.isArray(g.values)){g.values.forEach(v=>{const m=matchVal(v,p.values);if(m){if(!det.includes(m))det.push(m)}else if(v)oov.push(v)})}return{id:p.id,name:p.name,allowed:p.values,detected:det,oov,evidence:g?g.evidence||'':'',confidence:g?g.confidence||'medium':null}});setRows(built)}catch(e){setErr('Chyba: '+e.message)}finally{setLoading(false)}};
+const remDet=(id,v)=>setRows(rs=>rs.map(r=>r.id===id?{...r,detected:r.detected.filter(x=>x!==v)}:r));
+const addDet=(id,v)=>setRows(rs=>rs.map(r=>r.id===id&&!r.detected.includes(v)?{...r,detected:[...r.detected,v]}:r));
+const togImp=(id,v)=>setImports(m=>{const c=m[id]||[];return{...m,[id]:c.includes(v)?c.filter(x=>x!==v):[...c,v]}});
+const reset=()=>{setFile(null);setB64(null);setText('');setRows(null);setImports({});setErr('');setCmp(false)};
+const stats=useMemo(()=>{if(!rows)return null;return{found:rows.filter(r=>r.detected.length>0).length,total:rows.length,low:rows.filter(r=>r.confidence==='low'&&r.detected.length).length,oov:rows.filter(r=>r.oov.length>0).length}},[rows]);
+const diffSt=r=>{const imp=imports[r.id]||[],det=r.detected;if(!imp.length&&!det.length)return null;const mis=det.filter(v=>!imp.includes(v)),ex=imp.filter(v=>!det.includes(v));if(!mis.length&&!ex.length)return{kind:'ok'};return{kind:'diff',missing:mis,extra:ex}};
+const stTxt=r=>{const d=diffSt(r);if(!d)return'';if(d.kind==='ok')return'zhoda';return['rozdiel',d.missing.length?'chýba: '+d.missing.join(', '):'',d.extra.length?'navyše: '+d.extra.join(', '):''].filter(Boolean).join('; ')};
+const expXLSX=()=>{const h=['Parameter','ID','Zistená hodnota','Istota','Dôkaz',...(cmp?['Import','Stav']:[]),'Mimo číselníka'];const aoa=[h];rows.forEach(r=>{const row=[r.name,r.id,r.detected.join(', '),r.confidence?CONF[r.confidence]?.label||r.confidence:'',r.evidence];if(cmp)row.push((imports[r.id]||[]).join(', '),stTxt(r));row.push(r.oov.join(', '));aoa.push(row)});const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=h.map((_,i)=>({wch:i===2?38:i===4?34:i===0?26:16}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Parametre');XLSX.writeFile(wb,'kontrola_parametrov.xlsx')};
+const expCSV=()=>{const sep=';';const h=['ID','Parameter','Zistené','Confidence','Dôkaz',...(cmp?['Import','Stav']:[]),'Mimo číselníka'];const esc=s=>'"'+String(s??'').replace(/"/g,'""')+'"';const lines=[h.map(esc).join(sep)];rows.forEach(r=>{const c=[r.id,r.name,r.detected.join('|'),r.confidence?CONF[r.confidence]?.label||r.confidence:'',r.evidence];if(cmp){const d=diffSt(r);c.push((imports[r.id]||[]).join('|'));c.push(!d?'':d.kind==='ok'?'zhoda':'rozdiel'+(d.missing.length?'; chýba: '+d.missing.join(', '):'')+(d.extra.length?'; navyše: '+d.extra.join(', '):''))}c.push(r.oov.join('|'));lines.push(c.map(esc).join(sep))});const blob=new Blob(['\uFEFF'+lines.join('\n')],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='kontrola_parametrov.csv';a.click();URL.revokeObjectURL(url)};
+const Ico=({d,size=16,className=''})=>React.createElement('svg',{xmlns:'http://www.w3.org/2000/svg',width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:'2',strokeLinecap:'round',strokeLinejoin:'round',className},React.createElement('path',{d}));
+return React.createElement('div',{className:'min-h-screen bg-slate-50 text-slate-800'},
+  React.createElement('header',{className:'bg-slate-900 text-white'},
+    React.createElement('div',{className:'max-w-6xl mx-auto px-5 py-4 flex items-center gap-3'},
+      React.createElement('div',{className:'w-9 h-9 rounded-lg bg-teal-400/90 flex items-center justify-center'},
+        React.createElement(Ico,{d:'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z M12 9m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0',size:20,className:'text-slate-900'})),
+      React.createElement('div',null,
+        React.createElement('h1',{className:'text-lg font-semibold tracking-tight'},'Kontrola parametrov kamier'),
+        React.createElement('p',{className:'text-xs text-slate-400'},'Extrakcia z datasheetu · validácia oproti číselníku · export')),
+      rows&&React.createElement('button',{onClick:reset,className:'ml-auto inline-flex items-center gap-1.5 text-sm text-slate-300 hover:text-white'},'↺ Nový datasheet'))),
+  React.createElement('main',{className:'max-w-6xl mx-auto px-5 py-6'},
+    !rows&&React.createElement('div',{className:'bg-white rounded-xl border border-slate-200 shadow-sm p-6'},
+      React.createElement('div',{className:'flex gap-1 mb-5 p-1 bg-slate-100 rounded-lg w-fit'},
+        [['file','Súbor'],['text','Vložiť text']].map(([k,lbl])=>React.createElement('button',{key:k,onClick:()=>setMode(k),className:'px-3 py-1.5 rounded-md text-sm font-medium transition '+(mode===k?'bg-white shadow-sm text-slate-900':'text-slate-500 hover:text-slate-700')},lbl))),
+      mode==='file'?React.createElement('div',{onClick:()=>iRef.current?.click(),onDragOver:e=>e.preventDefault(),onDrop:e=>{e.preventDefault();onPick(e.dataTransfer.files?.[0])},className:'border-2 border-dashed border-slate-300 rounded-lg p-10 text-center cursor-pointer hover:border-teal-400 hover:bg-teal-50/40 transition'},
+        React.createElement('input',{ref:iRef,type:'file',accept:'.pdf,image/png,image/jpeg,image/webp',className:'hidden',onChange:e=>onPick(e.target.files?.[0])}),
+        file?React.createElement('div',{className:'flex items-center justify-center gap-2 text-slate-700'},React.createElement('span',{className:'font-medium'},file.name),React.createElement('span',{className:'text-slate-400 text-sm'},'('+(file.size/1024/1024).toFixed(1)+' MB)')):
+        React.createElement('div',null,React.createElement('div',{className:'text-4xl mb-2'},'↑'),React.createElement('p',{className:'text-slate-600 font-medium'},'Pretiahnite datasheet sem alebo kliknite'),React.createElement('p',{className:'text-slate-400 text-sm mt-1'},'PDF, PNG, JPG, WEBP · do 18 MB'))):
+      React.createElement('textarea',{value:text,onChange:e=>setText(e.target.value),placeholder:'Skopírujte sem text datasheetu…',className:'w-full h-48 p-3 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-400'}),
+      err&&React.createElement('div',{className:'mt-4 flex items-start gap-2 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-3'},'⚠ ',err),
+      React.createElement('button',{onClick:analyze,disabled:loading,className:'mt-5 inline-flex items-center gap-2 bg-slate-900 text-white px-5 py-2.5 rounded-lg font-medium hover:bg-slate-800 disabled:opacity-60 transition'},
+        loading?React.createElement('span',{className:'spin'},'⟳'):null,loading?'Spracúvam…':'▶ Analyzovať datasheet'),
+      React.createElement('p',{className:'mt-6 text-xs text-slate-400'},'Nástroj je pomôcka. Zistené hodnoty overte oproti datasheetu. Vyberá z '+TAXONOMY.length+' parametrov.')),
+    rows&&React.createElement('div',null,
+      React.createElement('div',{className:'flex flex-wrap items-center gap-3 mb-4'},
+        stats&&React.createElement('div',{className:'flex items-center gap-3 text-sm'},
+          React.createElement('span',{className:'inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-slate-200 rounded-md'},'✓ ',React.createElement('b',null,stats.found),'/',stats.total,' parametrov'),
+          stats.low>0&&React.createElement('span',{className:'inline-flex items-center gap-1.5 px-2.5 py-1 bg-rose-50 border border-rose-200 text-rose-700 rounded-md'},'⚠ ',stats.low,' nízka istota'),
+          stats.oov>0&&React.createElement('span',{className:'inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 border border-amber-200 text-amber-700 rounded-md'},'⚠ ',stats.oov,' mimo číselníka')),
+        React.createElement('div',{className:'ml-auto flex items-center gap-2'},
+          React.createElement('label',{className:'inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer'},
+            React.createElement('input',{type:'checkbox',checked:cmp,onChange:e=>setCmp(e.target.checked),className:'rounded border-slate-300 text-teal-600'}),'Porovnať s importom'),
+          React.createElement('button',{onClick:expXLSX,className:'inline-flex items-center gap-1.5 bg-teal-600 text-white px-3.5 py-2 rounded-lg text-sm font-medium hover:bg-teal-700 transition'},'⬇ Export Excel'),
+          React.createElement('button',{onClick:expCSV,className:'inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-600 px-3.5 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 transition'},'⬇ CSV'))),
+      React.createElement('div',{className:'bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto'},
+        React.createElement('table',{className:'w-full text-sm'},
+          React.createElement('thead',null,
+            React.createElement('tr',{className:'bg-slate-100 text-slate-500 text-left text-xs uppercase tracking-wide'},
+              React.createElement('th',{className:'px-4 py-2.5 font-medium w-48'},'Parameter'),
+              React.createElement('th',{className:'px-4 py-2.5 font-medium'},'Zistené z datasheetu'),
+              React.createElement('th',{className:'px-4 py-2.5 font-medium w-44'},'Dôkaz / istota'),
+              cmp&&React.createElement('th',{className:'px-4 py-2.5 font-medium w-56'},'Import'),
+              cmp&&React.createElement('th',{className:'px-4 py-2.5 font-medium w-32'},'Stav'))),
+          React.createElement('tbody',{className:'divide-y divide-slate-100'},
+            rows.map(r=>{
+              const d=cmp?diffSt(r):null;
+              const imp=imports[r.id]||[];
+              const att=(r.confidence==='low'&&r.detected.length)||r.oov.length>0;
+              return React.createElement('tr',{key:r.id,className:att?'bg-rose-50/30':''},
+                React.createElement('td',{className:'px-4 py-3 align-top'},
+                  React.createElement('div',{className:'font-medium text-slate-800'},r.name),
+                  React.createElement('div',{className:'text-[11px] text-slate-400 font-mono mt-0.5'},r.id)),
+                React.createElement('td',{className:'px-4 py-3 align-top'},
+                  r.detected.length===0&&r.oov.length===0?React.createElement('span',{className:'text-slate-400 italic'},'nenájdené'):
+                  React.createElement('div',{className:'flex flex-wrap gap-1.5'},
+                    r.detected.map(v=>React.createElement('span',{key:v,className:'group inline-flex items-center gap-1 bg-teal-50 text-teal-800 border border-teal-200 rounded-md pl-2 pr-1 py-0.5 text-xs'},v,
+                      React.createElement('button',{onClick:()=>remDet(r.id,v),className:'opacity-40 group-hover:opacity-100 hover:text-rose-600'},'×'))),
+                    r.oov.map(v=>React.createElement('span',{key:v,title:'Mimo číselníka',className:'inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-300 border-dashed rounded-md px-2 py-0.5 text-xs'},'⚠ ',v))),
+                  React.createElement('button',{onClick:()=>{setPicker({id:r.id,target:'detected'});setPq('')},className:'mt-1.5 inline-flex items-center gap-1 text-xs text-slate-400 hover:text-teal-600'},'+ doplniť')),
+                React.createElement('td',{className:'px-4 py-3 align-top'},
+                  r.confidence&&React.createElement('span',{className:'inline-block text-[11px] px-1.5 py-0.5 rounded border '+CONF[r.confidence]?.cls},CONF[r.confidence]?.label),
+                  r.evidence&&React.createElement('p',{className:'text-xs text-slate-500 mt-1 leading-snug'},'"',r.evidence,'"')),
+                cmp&&React.createElement('td',{className:'px-4 py-3 align-top'},
+                  React.createElement('div',{className:'flex flex-wrap gap-1.5'},
+                    imp.map(v=>React.createElement('span',{key:v,className:'group inline-flex items-center gap-1 bg-slate-100 text-slate-700 border border-slate-200 rounded-md pl-2 pr-1 py-0.5 text-xs'},v,
+                      React.createElement('button',{onClick:()=>togImp(r.id,v),className:'opacity-40 group-hover:opacity-100 hover:text-rose-600'},'×')))),
+                  React.createElement('button',{onClick:()=>{setPicker({id:r.id,target:'import'});setPq('')},className:'mt-1.5 inline-flex items-center gap-1 text-xs text-slate-400 hover:text-teal-600'},'+ pridať')),
+                cmp&&React.createElement('td',{className:'px-4 py-3 align-top'},
+                  !d?React.createElement('span',{className:'text-slate-300'},'—'):
+                  d.kind==='ok'?React.createElement('span',{className:'inline-flex items-center gap-1 text-emerald-700 text-xs font-medium'},'✓ zhoda'):
+                  React.createElement('div',{className:'text-xs space-y-0.5'},
+                    d.missing.length>0&&React.createElement('div',{className:'text-rose-600'},'chýba: '+d.missing.join(', ')),
+                    d.extra.length>0&&React.createElement('div',{className:'text-amber-600'},'navyše: '+d.extra.join(', ')))));
+            })))),
+      React.createElement('p',{className:'mt-3 text-xs text-slate-400'},'Tip: zelené hodnoty upravíte – krížik zmaže, "+ doplniť" pridá.'))),
+  picker&&(()=>{
+    const r=rows.find(x=>x.id===picker.id);
+    const isImp=picker.target==='import';
+    const chosen=isImp?(imports[r.id]||[]):r.detected;
+    const list=r.allowed.filter(v=>norm(v).includes(norm(pq)));
+    return React.createElement('div',{className:'fixed inset-0 bg-slate-900/40 flex items-center justify-center p-4 z-50',onClick:()=>setPicker(null)},
+      React.createElement('div',{className:'bg-white rounded-xl shadow-xl w-full max-w-md max-h-[70vh] flex flex-col',onClick:e=>e.stopPropagation()},
+        React.createElement('div',{className:'p-4 border-b border-slate-100'},
+          React.createElement('div',{className:'flex items-center justify-between'},
+            React.createElement('h3',{className:'font-semibold text-slate-800'},r.name),
+            React.createElement('button',{onClick:()=>setPicker(null),className:'text-slate-400 hover:text-slate-600'},'✕')),
+          React.createElement('div',{className:'mt-2 flex items-center gap-2 px-2 py-1.5 border border-slate-200 rounded-lg'},
+            React.createElement('span',null,'🔍'),
+            React.createElement('input',{autoFocus:true,value:pq,onChange:e=>setPq(e.target.value),placeholder:'Hľadať…',className:'w-full text-sm focus:outline-none'}))),
+        React.createElement('div',{className:'overflow-y-auto p-2'},
+          list.map(v=>{
+            const sel=chosen.includes(v);
+            return React.createElement('button',{key:v,onClick:()=>isImp?togImp(r.id,v):(sel?remDet(r.id,v):addDet(r.id,v)),className:'w-full text-left px-3 py-2 rounded-lg text-sm flex items-center justify-between '+(sel?'bg-teal-50 text-teal-800':'hover:bg-slate-50 text-slate-700')},v,sel&&React.createElement('span',null,'✓'));
+          }),
+          list.length===0&&React.createElement('p',{className:'text-sm text-slate-400 px-3 py-2'},'Žiadna zhoda.'))));
+  })()
+)
+}
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+</script>
+</body>
+</html>
